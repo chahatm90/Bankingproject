@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html(content=~{::content})}">
+<th:block th:fragment="content">
+
+    <!-- Account ID lookup helper -->
+    <div class="card" style="margin-bottom:1.5rem;background:#f0f4ff;border-left:4px solid #4f8ef7;">
+        <div class="card-header" style="background:#4f8ef7;color:#fff;">&#128269; Look Up Account IDs</div>
+        <p style="margin:0.5rem 0 0.75rem;color:#4a5568;font-size:0.9rem;">
+            Select a customer below to see their numeric Account IDs (needed for transfers/deposits).
+        </p>
+        <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;">
+            <select id="customerSelect" onchange="loadAccounts()" style="flex:1;min-width:200px;">
+                <option value="">-- Select a Customer --</option>
+                <option th:each="c : ${customers}"
+                        th:value="${c.id}"
+                        th:text="${c.firstName + ' ' + c.lastName + ' (' + c.email + ')'}"></option>
+            </select>
+        </div>
+        <div id="accountList" style="margin-top:0.75rem;"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+        <div class="card">
+            <div class="card-header">&#8595; Deposit</div>
+            <form th:action="@{/transactions/deposit}" method="post">
+                <div class="form-group">
+                    <label>Account ID <span style="color:#718096;font-size:0.8rem;">(numeric, e.g. 1, 2, 3…)</span></label>
+                    <input type="text" name="accountId" pattern="[0-9]+" title="Enter numeric account ID" placeholder="e.g. 1" required/>
+                </div>
+                <div class="form-group"><label>Amount ($)</label><input type="number" name="amount" step="0.01" min="0.01" required/></div>
+                <div class="form-group"><label>Description</label><input type="text" name="description" placeholder="Optional"/></div>
+                <button type="submit" class="btn btn-success">Deposit</button>
+            </form>
+        </div>
+        <div class="card">
+            <div class="card-header">&#8652; Transfer</div>
+            <form th:action="@{/transactions/transfer}" method="post">
+                <div class="form-group">
+                    <label>From Account ID <span style="color:#718096;font-size:0.8rem;">(numeric)</span></label>
+                    <input type="text" name="fromAccountId" pattern="[0-9]+" title="Enter numeric account ID" placeholder="e.g. 1" required/>
+                </div>
+                <div class="form-group">
+                    <label>To Account ID <span style="color:#718096;font-size:0.8rem;">(numeric)</span></label>
+                    <input type="text" name="toAccountId" pattern="[0-9]+" title="Enter numeric account ID" placeholder="e.g. 2" required/>
+                </div>
+                <div class="form-group"><label>Amount ($)</label><input type="number" name="amount" step="0.01" min="0.01" required/></div>
+                <div class="form-group"><label>Description</label><input type="text" name="description" placeholder="Optional"/></div>
+                <button type="submit" class="btn btn-primary">Transfer</button>
+            </form>
+        </div>
+    </div>
+    <div style="margin-top:1rem;"><a th:href="@{/}" class="btn btn-warning">Back to Dashboard</a></div>
+
+    <script th:inline="javascript">
+    function loadAccounts() {
+        var customerId = document.getElementById('customerSelect').value;
+        var box = document.getElementById('accountList');
+        if (!customerId) { box.innerHTML = ''; return; }
+        fetch('/api/accounts-for-customer/' + customerId)
+            .then(function(r){ return r.json(); })
+            .then(function(accounts){
+                if (!accounts || accounts.length === 0) {
+                    box.innerHTML = '<p style="color:#e53e3e;">No accounts found for this customer.</p>';
+                    return;
+                }
+                var html = '<table style="width:100%;font-size:0.9rem;border-collapse:collapse;">'
+                         + '<thead><tr style="background:#e8edf7;">'
+                         + '<th style="padding:6px 10px;text-align:left;">Numeric ID</th>'
+                         + '<th style="padding:6px 10px;text-align:left;">Account Number</th>'
+                         + '<th style="padding:6px 10px;text-align:left;">Type</th>'
+                         + '<th style="padding:6px 10px;text-align:left;">Balance</th>'
+                         + '<th style="padding:6px 10px;text-align:left;">Copy ID</th>'
+                         + '</tr></thead><tbody>';
+                accounts.forEach(function(a){
+                    html += '<tr style="border-bottom:1px solid #e2e8f0;">'
+                          + '<td style="padding:6px 10px;font-weight:bold;color:#2b6cb0;">' + a.id + '</td>'
+                          + '<td style="padding:6px 10px;font-family:monospace;">' + a.accountNumber + '</td>'
+                          + '<td style="padding:6px 10px;">' + a.accountType + '</td>'
+                          + '<td style="padding:6px 10px;">$' + parseFloat(a.balance).toFixed(2) + '</td>'
+                          + '<td style="padding:6px 10px;">'
+                          + '<button type="button" onclick="copyId(' + a.id + ')" '
+                          + 'style="background:#4f8ef7;color:#fff;border:none;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:0.8rem;">Copy</button>'
+                          + '</td>'
+                          + '</tr>';
+                });
+                html += '</tbody></table>';
+                box.innerHTML = html;
+            })
+            .catch(function(){ box.innerHTML = '<p style="color:#e53e3e;">Could not load accounts.</p>'; });
+    }
+
+    function copyId(id) {
+        navigator.clipboard.writeText(String(id)).then(function(){
+            alert('Account ID ' + id + ' copied to clipboard!');
+        }).catch(function(){
+            prompt('Copy this Account ID:', String(id));
+        });
+    }
+    </script>
+</th:block>
+</html>
